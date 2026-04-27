@@ -54,9 +54,24 @@ class TransactionsNotifier extends Notifier<List<TransactionModel>> {
     _loadTransactions();
   }
 
+  Future<void> addTransactions(List<TransactionModel> transactions) async {
+    final dbService = ref.read(databaseProvider);
+    final Map<String, TransactionModel> entries = {
+      for (var tx in transactions) tx.id: tx
+    };
+    await dbService.transactionsBox.putAll(entries);
+    _loadTransactions();
+  }
+
   Future<void> deleteTransaction(String id) async {
     final dbService = ref.read(databaseProvider);
     await dbService.transactionsBox.delete(id);
+    _loadTransactions();
+  }
+
+  Future<void> deleteTransactions(Iterable<String> ids) async {
+    final dbService = ref.read(databaseProvider);
+    await dbService.transactionsBox.deleteAll(ids);
     _loadTransactions();
   }
 

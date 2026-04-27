@@ -1,6 +1,9 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:uuid/uuid.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/time_provider.dart';
 import '../models/transaction_model.dart';
@@ -11,6 +14,7 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final allTransactions = ref.watch(transactionsProvider);
     final transactions = ref.watch(todayTransactionsProvider);
     final totalBalance = ref.watch(todayBalanceProvider);
     final currentTime = ref.watch(currentTimeProvider).value ?? DateTime.now();
@@ -140,20 +144,20 @@ class HomeScreen extends ConsumerWidget {
             ),
 
             // Header for List
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Today\'s Transactions',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(
-                      0xFF263238,
-                    ), // Dark slate grey for premium feel
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Today\'s Transactions',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF263238), // Dark slate grey for premium feel
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
 
@@ -170,25 +174,77 @@ class HomeScreen extends ConsumerWidget {
                         slivers: [
                           SliverFillRemaining(
                             child: Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.receipt_long,
-                                    size: 64,
-                                    color: Colors.grey[300],
-                                  ),
-                                  const SizedBox(height: 16),
-                                  Text(
-                                    'No income today.\nTap + to add.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: Colors.grey[500],
-                                      fontSize: 16,
+                              child: allTransactions.isEmpty
+                                  ? Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(24),
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFFE0F2F1), // Light teal
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.cloud_upload_outlined,
+                                            size: 64,
+                                            color: Color(0xFF00695C),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 24),
+                                        const Text(
+                                          'Welcome to your Income Tracker!',
+                                          style: TextStyle(
+                                            color: Color(0xFF263238),
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          'Add a transaction to get started,\nor import your previous data.',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            color: Colors.grey[600],
+                                            fontSize: 14,
+                                            height: 1.5,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 32),
+                                        ElevatedButton.icon(
+                                          onPressed: () => _importData(context, ref),
+                                          icon: const Icon(Icons.upload_file),
+                                          label: const Text('Import Backup Sheet'),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: const Color(0xFF00695C),
+                                            foregroundColor: Colors.white,
+                                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            elevation: 0,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.receipt_long,
+                                          size: 64,
+                                          color: Colors.grey[300],
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Text(
+                                          'No income today.\nTap + to add.',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            color: Colors.grey[500],
+                                            fontSize: 16,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ),
-                                ],
-                              ),
                             ),
                           ),
                         ],
@@ -311,5 +367,89 @@ class HomeScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _importData(BuildContext context, WidgetRef ref) async {
+    try {
+      FilePickerResult? result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv'],
+      );
+
+      if (result != null && result.files.single.path != null) {
+        File file = File(result.files.single.path!);
+        String contents = await file.readAsString();
+        List<String> lines = contents.split('\n');
+
+        if (lines.isEmpty) return;
+
+        // Validation
+        if (!lines.first.trim().startsWith('Date,Time,Payment Mode,Amount')) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Invalid file format. Please upload a valid exported sheet.')),
+            );
+          }
+          return;
+        }
+
+        int importedCount = 0;
+        final uuid = const Uuid();
+        List<TransactionModel> newTransactions = [];
+
+        for (int i = 1; i < lines.length; i++) {
+          final line = lines[i].trim();
+          if (line.isEmpty) continue;
+
+          final parts = line.split(',');
+          if (parts.length >= 4) {
+            try {
+              final datePart = parts[0].trim();
+              final timePart = parts[1].trim();
+              final modePart = parts[2].trim().toUpperCase();
+              final amountPart = parts[3].trim();
+
+              final format = DateFormat('dd-MM-yyyy hh:mm a');
+              final dateTime = format.parse('$datePart $timePart');
+
+              PaymentMode mode = PaymentMode.cash;
+              if (modePart == 'ONLINE') {
+                mode = PaymentMode.online;
+              }
+
+              final amount = double.parse(amountPart);
+
+              final transaction = TransactionModel(
+                id: uuid.v4(),
+                amount: amount,
+                date: dateTime,
+                paymentMode: mode,
+              );
+
+              newTransactions.add(transaction);
+              importedCount++;
+            } catch (e) {
+              // skip invalid rows
+            }
+          }
+        }
+
+        if (newTransactions.isNotEmpty) {
+          await ref.read(transactionsProvider.notifier).addTransactions(newTransactions);
+        }
+
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Successfully imported $importedCount transactions.')),
+          );
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error reading file: $e')),
+        );
+      }
+    }
   }
 }

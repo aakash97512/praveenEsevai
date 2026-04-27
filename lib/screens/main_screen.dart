@@ -1,26 +1,52 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'home_screen.dart';
 import 'filter_screen.dart';
 import 'add_transaction_screen.dart';
 
-class MainScreen extends StatefulWidget {
+class MainScreen extends ConsumerStatefulWidget {
   const MainScreen({super.key});
 
   @override
-  State<MainScreen> createState() => _MainScreenState();
+  ConsumerState<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainScreenState extends ConsumerState<MainScreen> {
   int _currentIndex = 0;
+  DateTime? _lastBackPressTime;
 
   final List<Widget> _screens = const [HomeScreen(), FilterScreen()];
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.grey[50], // Match soft background
-      body: IndexedStack(index: _currentIndex, children: _screens),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+
+        // 1. Check if selection mode is active
+        final selectedIds = ref.read(selectionProvider);
+        if (selectedIds.isNotEmpty) {
+          ref.read(selectionProvider.notifier).clear();
+          return;
+        }
+
+        // 2. Double-tap to exit logic
+        final now = DateTime.now();
+        if (_lastBackPressTime == null || now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
+          _lastBackPressTime = now;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Do you want to exit the app?')),
+          );
+        } else {
+          SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: Colors.grey[50], // Match soft background
+        body: IndexedStack(index: _currentIndex, children: _screens),
       floatingActionButton: Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
@@ -107,7 +133,7 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildNavItem({
@@ -122,9 +148,12 @@ class _MainScreenState extends State<MainScreen> {
 
     return InkWell(
       onTap: () {
-        setState(() {
-          _currentIndex = index;
-        });
+        if (_currentIndex != index) {
+          ref.read(selectionProvider.notifier).clear();
+          setState(() {
+            _currentIndex = index;
+          });
+        }
       },
       borderRadius: BorderRadius.circular(16),
       child: Padding(
