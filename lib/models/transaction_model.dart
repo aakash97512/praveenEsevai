@@ -23,12 +23,14 @@ class TransactionModel {
   final double amount;
   final DateTime date;
   final PaymentMode paymentMode;
+  final String? sourceOrReason;
 
   TransactionModel({
     String? id,
     required this.amount,
     required this.date,
     required this.paymentMode,
+    this.sourceOrReason,
   }) : id = id ?? const Uuid().v4();
 }
 
@@ -38,11 +40,29 @@ class TransactionModelAdapter extends TypeAdapter<TransactionModel> {
 
   @override
   TransactionModel read(BinaryReader reader) {
+    final id = reader.readString();
+    final amount = reader.readDouble();
+    final date = DateTime.fromMillisecondsSinceEpoch(reader.readInt());
+    final paymentMode = reader.read() as PaymentMode;
+    
+    String? sourceOrReason;
+    try {
+      if (reader.availableBytes > 0) {
+        final hasSource = reader.readBool();
+        if (hasSource) {
+          sourceOrReason = reader.readString();
+        }
+      }
+    } catch (e) {
+      // old format without sourceOrReason
+    }
+
     return TransactionModel(
-      id: reader.readString(),
-      amount: reader.readDouble(),
-      date: DateTime.fromMillisecondsSinceEpoch(reader.readInt()),
-      paymentMode: reader.read() as PaymentMode,
+      id: id,
+      amount: amount,
+      date: date,
+      paymentMode: paymentMode,
+      sourceOrReason: sourceOrReason,
     );
   }
 
@@ -52,5 +72,11 @@ class TransactionModelAdapter extends TypeAdapter<TransactionModel> {
     writer.writeDouble(obj.amount);
     writer.writeInt(obj.date.millisecondsSinceEpoch);
     writer.write(obj.paymentMode);
+    
+    final hasSource = obj.sourceOrReason != null && obj.sourceOrReason!.isNotEmpty;
+    writer.writeBool(hasSource);
+    if (hasSource) {
+      writer.writeString(obj.sourceOrReason!);
+    }
   }
 }

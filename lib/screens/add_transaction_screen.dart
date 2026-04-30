@@ -14,11 +14,13 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
 class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
+  final _reasonController = TextEditingController();
   PaymentMode _selectedPaymentMode = PaymentMode.cash;
 
   @override
   void dispose() {
     _amountController.dispose();
+    _reasonController.dispose();
     super.dispose();
   }
 
@@ -70,6 +72,22 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 ),
               ),
               style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+
+            // Source/Reason Input
+            TextFormField(
+              controller: _reasonController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: 'Source / Reason (Optional)',
+                prefixIcon: const Icon(Icons.notes, color: Colors.grey),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: Colors.green, width: 2),
+                ),
+              ),
             ),
             const SizedBox(height: 24),
 
@@ -164,6 +182,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       amount: amount,
       date: DateTime.now(),
       paymentMode: _selectedPaymentMode,
+      sourceOrReason: _reasonController.text.trim().isEmpty ? null : _reasonController.text.trim(),
     );
 
     ref.read(transactionsProvider.notifier).addTransaction(newTransaction);

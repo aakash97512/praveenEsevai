@@ -397,27 +397,22 @@ class _FilterScreenState extends ConsumerState<FilterScreen> {
                                         ),
                                       ),
                                     Container(
-                                      padding: const EdgeInsets.all(12),
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                       decoration: BoxDecoration(
-                                        color:
-                                            tx.paymentMode == PaymentMode.online
-                                            ? const Color(
-                                                0xFFE3F2FD,
-                                              ) // Light blue
-                                            : const Color(
-                                                0xFFFFF3E0,
-                                              ), // Light orange
-                                        shape: BoxShape.circle,
+                                        color: tx.paymentMode == PaymentMode.online
+                                            ? const Color(0xFFE3F2FD)
+                                            : const Color(0xFFFFF3E0),
+                                        borderRadius: BorderRadius.circular(8),
                                       ),
-                                      child: Icon(
-                                        tx.paymentMode == PaymentMode.online
-                                            ? Icons.account_balance
-                                            : Icons.money,
-                                        color:
-                                            tx.paymentMode == PaymentMode.online
-                                            ? const Color(0xFF1976D2)
-                                            : const Color(0xFFF57C00),
-                                        size: 24,
+                                      child: Text(
+                                        tx.paymentMode == PaymentMode.online ? 'Online' : 'Cash',
+                                        style: TextStyle(
+                                          color: tx.paymentMode == PaymentMode.online
+                                              ? const Color(0xFF1976D2)
+                                              : const Color(0xFFF57C00),
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 16),
@@ -436,16 +431,19 @@ class _FilterScreenState extends ConsumerState<FilterScreen> {
                                               color: Color(0xFF263238),
                                             ),
                                           ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            tx.paymentMode.name.toUpperCase(),
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: Colors.grey[600],
-                                              fontWeight: FontWeight.w500,
-                                              letterSpacing: 0.5,
+                                          if (tx.sourceOrReason != null && tx.sourceOrReason!.isNotEmpty) ...[
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              tx.sourceOrReason!,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                color: Colors.grey[800],
+                                                fontStyle: FontStyle.italic,
+                                              ),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
                                             ),
-                                          ),
+                                          ],
                                         ],
                                       ),
                                     ),
@@ -579,12 +577,13 @@ class _FilterScreenState extends ConsumerState<FilterScreen> {
 
     // Trigger auto-export
     StringBuffer csvBuffer = StringBuffer();
-    csvBuffer.writeln("Date,Time,Payment Mode,Amount (INR)");
+    csvBuffer.writeln("Date,Time,Payment Mode,Amount (INR),Source/Reason");
     for (var tx in transactions) {
       final dateStr = DateFormat('dd-MM-yyyy').format(tx.date);
       final timeStr = DateFormat('hh:mm a').format(tx.date);
       final modeStr = tx.paymentMode.name.toUpperCase();
-      csvBuffer.writeln("$dateStr,$timeStr,$modeStr,${tx.amount}");
+      final reasonStr = (tx.sourceOrReason ?? '').replaceAll(',', ' ');
+      csvBuffer.writeln("$dateStr,$timeStr,$modeStr,${tx.amount},$reasonStr");
     }
     String csvData = csvBuffer.toString();
     final dateSuffix = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
@@ -648,12 +647,13 @@ class _FilterScreenState extends ConsumerState<FilterScreen> {
 
     try {
       StringBuffer csvBuffer = StringBuffer();
-      csvBuffer.writeln("Date,Time,Payment Mode,Amount (INR)");
+      csvBuffer.writeln("Date,Time,Payment Mode,Amount (INR),Source/Reason");
       for (var tx in transactions) {
         final dateStr = DateFormat('dd-MM-yyyy').format(tx.date);
         final timeStr = DateFormat('hh:mm a').format(tx.date);
         final modeStr = tx.paymentMode.name.toUpperCase();
-        csvBuffer.writeln("$dateStr,$timeStr,$modeStr,${tx.amount}");
+        final reasonStr = (tx.sourceOrReason ?? '').replaceAll(',', ' ');
+        csvBuffer.writeln("$dateStr,$timeStr,$modeStr,${tx.amount},$reasonStr");
       }
 
       String csvData = csvBuffer.toString();

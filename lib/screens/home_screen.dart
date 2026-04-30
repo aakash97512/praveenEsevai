@@ -289,29 +289,22 @@ class HomeScreen extends ConsumerWidget {
                                   child: Row(
                                     children: [
                                       Container(
-                                        padding: const EdgeInsets.all(12),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                         decoration: BoxDecoration(
-                                          color:
-                                              tx.paymentMode ==
-                                                  PaymentMode.online
-                                              ? const Color(
-                                                  0xFFE3F2FD,
-                                                ) // Light blue
-                                              : const Color(
-                                                  0xFFFFF3E0,
-                                                ), // Light orange
-                                          shape: BoxShape.circle,
+                                          color: tx.paymentMode == PaymentMode.online
+                                              ? const Color(0xFFE3F2FD)
+                                              : const Color(0xFFFFF3E0),
+                                          borderRadius: BorderRadius.circular(8),
                                         ),
-                                        child: Icon(
-                                          tx.paymentMode == PaymentMode.online
-                                              ? Icons.account_balance
-                                              : Icons.money,
-                                          color:
-                                              tx.paymentMode ==
-                                                  PaymentMode.online
-                                              ? const Color(0xFF1976D2)
-                                              : const Color(0xFFF57C00),
-                                          size: 24,
+                                        child: Text(
+                                          tx.paymentMode == PaymentMode.online ? 'Online' : 'Cash',
+                                          style: TextStyle(
+                                            color: tx.paymentMode == PaymentMode.online
+                                                ? const Color(0xFF1976D2)
+                                                : const Color(0xFFF57C00),
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(width: 16),
@@ -330,16 +323,19 @@ class HomeScreen extends ConsumerWidget {
                                                 color: Color(0xFF263238),
                                               ),
                                             ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              tx.paymentMode.name.toUpperCase(),
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: Colors.grey[600],
-                                                fontWeight: FontWeight.w500,
-                                                letterSpacing: 0.5,
+                                            if (tx.sourceOrReason != null && tx.sourceOrReason!.isNotEmpty) ...[
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                tx.sourceOrReason!,
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  color: Colors.grey[800],
+                                                  fontStyle: FontStyle.italic,
+                                                ),
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
                                               ),
-                                            ),
+                                            ],
                                           ],
                                         ),
                                       ),
@@ -408,6 +404,7 @@ class HomeScreen extends ConsumerWidget {
               final timePart = parts[1].trim();
               final modePart = parts[2].trim().toUpperCase();
               final amountPart = parts[3].trim();
+              final reasonPart = parts.length > 4 ? parts[4].trim() : null;
 
               final format = DateFormat('dd-MM-yyyy hh:mm a');
               final dateTime = format.parse('$datePart $timePart');
@@ -424,6 +421,7 @@ class HomeScreen extends ConsumerWidget {
                 amount: amount,
                 date: dateTime,
                 paymentMode: mode,
+                sourceOrReason: reasonPart?.isEmpty ?? true ? null : reasonPart,
               );
 
               newTransactions.add(transaction);
